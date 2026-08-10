@@ -1,5 +1,6 @@
 # MTG Counter — CYD
 
+
 Contador de vida / storm / mana para Magic: The Gathering, rodando num
 ESP32-2432S028R ("CYD" — Cheap Yellow Display), com tela touch resistiva
 ILI9341 2.8" 240×320.
