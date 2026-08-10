@@ -54,7 +54,18 @@ sobrescreva na linha de comando: `pio run -t upload --upload-port COM5`.
 O firmware e o filesystem são independentes — só é preciso repetir
 `uploadfs` quando `data/bg.bin` mudar.
 
-## Zonas de toque
+## Modos
+
+Ao ligar, a placa mostra uma tela de escolha: toque na metade de cima pra
+entrar no modo **Cycling Storm**, na metade de baixo pro **Deck Genérico**.
+Não há persistência — todo boot volta pra essa tela, então trocar de modo
+significa desligar/religar a placa.
+
+Cada modo é um `Layout` (contadores + regiões de toque + fundo) declarado
+no `.ino`; o dispatch de toque e o desenho de tela são compartilhados entre
+eles através de um ponteiro `activeLayout`, escolhido nessa tela inicial.
+
+### Zonas de toque — Cycling Storm
 
 Tela dividida em 4 faixas verticais (definidas em `Z2_Y`, `Z3_Y`, `Z4_Y` no
 código):
@@ -66,9 +77,21 @@ código):
 | Meio-baixo | 4 manas (W/U/R/G) | toque: linha de cima +1, linha de baixo −1 |
 | Rodapé | End of Turn (esquerda) / Reset (direita) | segurar 1s |
 
-Todas as zonas e ações são tabelas declarativas (`Counter[]` e
-`TouchRegion[]`) no início do `.ino` — pra mudar um valor, cor ou área de
-toque, edita a tabela, não precisa mexer na lógica de dispatch.
+### Zonas de toque — Deck Genérico
+
+Duas faixas horizontais (Opponent em cima, FernandoRF embaixo) mais um
+rodapé de reset — sem `bg.bin`, o fundo (cores sólidas, gradiente, barra
+divisória) é desenhado por código:
+
+| Faixa | Conteúdo | Gesto |
+|---|---|---|
+| Metade de cima | Vida do Opponent | botão "−"/"+": toque ±1, segurar 300ms ±5 |
+| Metade de baixo | Vida do FernandoRF | botão "−"/"+": toque ±1, segurar 300ms ±5 |
+| Rodapé | Reset | segurar 1s |
+
+Todas as zonas e ações de cada modo são tabelas declarativas (`Counter[]`
+e `TouchRegion[]`) no início do `.ino` — pra mudar um valor, cor ou área
+de toque, edita a tabela, não precisa mexer na lógica de dispatch.
 
 ## Trocar a imagem de fundo
 

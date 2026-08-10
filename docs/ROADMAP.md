@@ -65,22 +65,46 @@ em especial [este comentário](https://github.com/witnessmenow/ESP32-Cheap-Yello
 ### 2. Múltiplos layouts de tela
 
 **O quê:** hoje só existe o layout do deck Cycling Storm (vida + swamp/storm
-+ manas). Adicionar um modo "simples" — só vida própria e do oponente —
-pra partidas genéricas que não usam essas mecânicas.
++ manas). Adicionar um modo "Deck Genérico" — só vida do Opponent e do
+FernandoRF — pra partidas que não usam as mecânicas do Cycling Storm.
 
-**Considerações técnicas:**
-- Cada layout precisa da própria imagem de fundo e da própria tabela de
-  `Counter[]`/`TouchRegion[]` — os arrays já são declarativos no código
-  atual, então dá pra ter mais de um conjunto e trocar qual está ativo.
-- O LittleFS guardaria mais de uma imagem de fundo (ex.: `/bg_storm.bin`,
-  `/bg_simple.bin`).
-- Precisa definir como trocar de modo em uso — gesto de toque (ex: toque
-  longo num canto neutro) ou botão físico dedicado (ver item 3).
-- Se quiser lembrar o último modo usado entre boots, precisa persistir em
-  NVS/Preferences — hoje nada é salvo, todo boot reseta pro estado inicial.
+**Decisões tomadas (conversa de 2026-08-09):**
+- **Troca de modo:** tela de escolha no boot (duas áreas de toque, uma por
+  modo). Sem gesto de troca durante o jogo e sem persistência em
+  NVS/Preferences — cada boot volta pra tela de escolha, e trocar de modo
+  significa desligar/religar a placa. Revisitar persistência só se, na
+  prática, o vai-e-vem entre modos incomodar.
+- **Botão de Reset:** continua fazendo só soft-reset dos valores do modo
+  atual (comportamento igual ao Cycling Storm) — não volta pra tela de
+  escolha.
+- **Layout do Deck Genérico:** tela 240×320 dividida em duas metades
+  horizontais de 160px. Metade de cima = Opponent (fundo vermelho/laranja),
+  metade de baixo = FernandoRF (fundo azul, gradiente). Cada metade tem
+  número grande centralizado (vida inicial 20), botão circular "−" à
+  esquerda e "+" à direita. Barra fina dividindo as metades, com um ícone
+  circular pequeno (placeholder genérico por enquanto) centralizado nela.
+  Rodapé com botão de reset (long-press), igual ao Cycling Storm.
+- **Toque ±5:** em vez de botões dedicados extras (apertaria o espaço numa
+  faixa de 160px), os mesmos botões "+"/"−" fazem toque rápido = ±1 e
+  toque-e-segure = ±5.
+- **Fundo do modo (decisão explícita, ver alternativa abaixo):** desenhado
+  por código (`fillRect`/`drawFastHLine`/`fillCircle` no TFT_eSPI) — cores
+  sólidas e gradiente simples, sem arquivo de imagem novo. Escolhido por
+  ser mais rápido de implementar e não exigir criar/converter arte.
+  **Alternativa anotada pra retomar se o resultado visual não agradar:**
+  gerar um PNG com o design desejado (gradiente suave, ícone customizado)
+  e converter pra `bg.bin`, no mesmo caminho já usado pelo Cycling Storm —
+  mais fiel visualmente, mas dá mais trabalho e usa mais espaço de flash.
 
-**Em aberto:** mecanismo de troca de modo; se a escolha persiste entre
-boots.
+**Considerações técnicas (arquitetura):**
+- Os arrays `Counter[]`/`TouchRegion[]` já são declarativos no código
+  atual, então dá pra ter mais de um conjunto e trocar qual está ativo por
+  um ponteiro selecionado na tela de escolha, sem duplicar a lógica de
+  desenho/dispatch de toque.
+- Toque rápido = ±1 / toque-e-segurar = ±5 no **mesmo** botão exige um
+  pequeno acréscimo no modelo de dados de `TouchRegion` (hoje só suporta
+  tap OU hold numa mesma área, não os dois combinados — o +10 do Swamp
+  funciona porque ocupa uma área separada dos botões de ±1, não a mesma).
 
 ### 3. Botões físicos
 
