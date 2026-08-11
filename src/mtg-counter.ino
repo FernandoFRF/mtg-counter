@@ -30,6 +30,28 @@ TFT_eSPI tft = TFT_eSPI();
 #define SCR_H   320
 #define MID_X   120
 
+// Orientação física da placa. 0 = normal (USB/energia embaixo).
+// 2 = invertida 180° (USB/energia em cima — útil com powerbank, ver GUIA_TECNICO.md).
+// Gira display e touch juntos; SCR_W/SCR_H não mudam (ambas são retrato 240x320).
+#define SCREEN_ROTATION 2
+
+// Limites brutos do ADC do touch usados no map() de p.x/p.y pra coordenada de tela.
+// A lib XPT2046_Touchscreen espelha as leituras em torno de 4095 quando a rotação
+// muda de 0 pra 2 (ver XPT2046_Touchscreen.cpp, função update()), então os limites
+// calibrados pra rotação 0 não valem pra rotação 2 — precisam ser espelhados junto
+// (novo_limite = 4095 - limite_antigo). Ver seção "Orientação da tela" no GUIA_TECNICO.md.
+#if SCREEN_ROTATION == 2
+  #define TOUCH_X_MIN 295
+  #define TOUCH_X_MAX 3795
+  #define TOUCH_Y_MIN 395
+  #define TOUCH_Y_MAX 3895
+#else
+  #define TOUCH_X_MIN 300
+  #define TOUCH_X_MAX 3800
+  #define TOUCH_Y_MIN 200
+  #define TOUCH_Y_MAX 3700
+#endif
+
 // ─── ZONAS Y ─────────────────────────────────────────────────────────────────
 #define Z2_Y     90   // fim da vida / início swamp+storm
 #define Z3_Y    225   // fim dos contadores / início manas
@@ -406,7 +428,7 @@ Layout* selectMode() {
   while (true) {
     if (ts.touched()) {
       TS_Point p  = ts.getPoint();
-      int      py = constrain(map(p.y, 200, 3700, 0, SCR_H), 0, SCR_H - 1);
+      int      py = constrain(map(p.y, TOUCH_Y_MIN, TOUCH_Y_MAX, 0, SCR_H), 0, SCR_H - 1);
       Layout*  chosen = (py < SCR_H / 2) ? &cyclingStormLayout : &genericLayout;
       while (ts.touched()) delay(10);  // espera soltar, pra não repassar o mesmo toque pro modo escolhido
       return chosen;
@@ -430,8 +452,8 @@ void setup() {
   mySpi.begin(XPT2046_CLK, XPT2046_MISO, XPT2046_MOSI, XPT2046_CS);
   ts.begin(mySpi);
   tft.init();
-  tft.setRotation(0);
-  ts.setRotation(0);
+  tft.setRotation(SCREEN_ROTATION);
+  ts.setRotation(SCREEN_ROTATION);
   tft.setSwapBytes(true);
 
   activeLayout = selectMode();
@@ -449,8 +471,8 @@ void loop() {
 
   if (nowTouching) {
     TS_Point p = ts.getPoint();
-    int px = constrain(map(p.x, 300, 3800, 0, SCR_W), 0, SCR_W - 1);
-    int py = constrain(map(p.y, 200, 3700, 0, SCR_H), 0, SCR_H - 1);
+    int px = constrain(map(p.x, TOUCH_X_MIN, TOUCH_X_MAX, 0, SCR_W), 0, SCR_W - 1);
+    int py = constrain(map(p.y, TOUCH_Y_MIN, TOUCH_Y_MAX, 0, SCR_H), 0, SCR_H - 1);
 
     if (!touching) {
       touchStartTime   = millis();

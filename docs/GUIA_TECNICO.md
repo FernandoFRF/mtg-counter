@@ -41,6 +41,51 @@ tudo de novo da próxima vez que algo quebrar.
 -DLOAD_FONT2 / LOAD_GFXFF / SMOOTH_FONT  # o sketch usa setTextFont(2) pros números de mana e setFreeFont() (FreeSans18pt7b etc) pra vida/swamp/storm — sem essas flags a lib nem compila esses símbolos
 ```
 
+## Orientação da tela (`SCREEN_ROTATION`)
+
+A placa é usada com a energia vindo de um powerbank em vez de uma fonte
+fixa, e nessa montagem física fica mais confortável com a saída de
+USB/energia apontando pra cima em vez de pra baixo (padrão de fábrica).
+Como o cabo sai por cima, a placa inteira — display e touch — precisa
+girar 180°.
+
+**Como funciona**: `SCREEN_ROTATION` (definida perto de `SCR_W`/`SCR_H`
+no topo do `.ino`) controla `tft.setRotation()` e `ts.setRotation()`
+juntos. `0` é a orientação normal (USB embaixo); `2` é a mesma
+orientação em retrato, só que girada 180° (USB em cima). `SCR_W`/`SCR_H`
+continuam `240`/`320` nos dois casos — rotação `0` e `2` no ILI9341 são
+ambas retrato, então nenhuma outra coordenada no código (regiões de
+toque, layout, `bg.bin`) precisa mudar.
+
+O touch acompanha a rotação porque a própria lib `XPT2046_Touchscreen`
+já inverte as leituras brutas de ADC em torno de `4095` (`xraw = 4095 -
+xraw`, mesma coisa pro Y — ver `XPT2046_Touchscreen.cpp`, função
+`update()`) quando `rotation` é `2` em vez de `0`. Por isso os limites
+do `map()` no `loop()` (`TOUCH_X_MIN/MAX`, `TOUCH_Y_MIN/MAX`, definidos
+perto do `SCREEN_ROTATION`) também são espelhados em torno de `4095`
+pra rotação `2`: `novo_limite = 4095 - limite_antigo`.
+
+Isso **não é uma aproximação** — é a fórmula exata derivada de como a
+lib calcula `xraw`/`yraw` internamente pras duas rotações. Ainda assim,
+foi confirmado fisicamente que corrige o problema: na primeira versão
+gravada com `SCREEN_ROTATION 2` mas reaproveitando os limites antigos
+de calibração, o touch ficou visivelmente errado especialmente na parte
+de baixo da tela (zona das manas) — o eixo Y da calibração de rotação
+`0` (`200`–`3700`) não é simétrico em torno de `2048` (centro real:
+`1950`), então o espelhamento desloca a faixa em ~195 unidades, o
+suficiente pra um toque físico embaixo da tela ser lido como se fosse
+perto do topo. Trocando pra `TOUCH_Y_MIN/MAX = 395/3895` (o espelho
+correto) resolveu.
+
+Se ainda assim algum toque ficar levemente deslocado perto de uma
+borda — resistivo tem folga/desgaste que a matemática não captura —
+ajuste os quatro números com base em leituras reais, do jeito descrito
+em "Debugando o touch" abaixo.
+
+**Pra voltar à orientação normal**: trocar `#define SCREEN_ROTATION 2`
+pra `#define SCREEN_ROTATION 0` no `.ino` e regravar o firmware. Não
+precisa mexer em mais nada.
+
 ## Pegadinhas encontradas (e como resolvemos)
 
 ### 1. Lib do touch desatualizada no registry do PlatformIO
